@@ -43,19 +43,19 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 <main class="in">
 <form id="form" novalidate>
 <h2>這個人是誰？</h2>
-<p>姓名、怎麼認識、關心什麼，知道多少說多少。一次說好幾位也可以，不用提奉獻金額。</p>
-<div class="f"><label for="by">填表人（你的名字）</label><input id="by" maxlength="50" autocomplete="name" required></div>
+<p>怎麼認識、關心什麼，知道多少說多少。一次說好幾位也可以，不用提奉獻金額。</p>
+<div class="f"><label for="name">建堂夥伴的姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
 <label for="say">打字或用說的</label>
 <textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
 <p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
 <div class="picks"><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
 <p class="soft">照片可以一次選多張，例如名片、LINE 個人頁或手寫筆記。照片只用來辨識文字，整理後就會刪除。</p>
 <ul id="files"></ul>
-<details><summary>直接填姓名和電話（可不填）</summary>
-<div class="f"><label for="name">姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
+<details><summary>直接填 LINE 和電話（可不填）</summary>
 <div class="f"><label for="line">LINE 名稱</label><input id="line" maxlength="100" autocomplete="off"></div>
 <div class="f"><label for="lineId">LINE ID（可不填）</label><input id="lineId" maxlength="100" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 <div class="f"><label for="phone">電話</label><input id="phone" type="tel" maxlength="50" autocomplete="off"></div></details>
+<div class="f" style="margin-top:22px"><label for="by">填表人（你的名字）</label><input id="by" maxlength="50" autocomplete="name" required></div>
 <button class="go" id="send">送出</button>
 <p id="msg" role="status"></p>
 </form>
@@ -76,7 +76,7 @@ const save=()=>mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>
 const changed=()=>{id=''};
 KEYS.forEach(k=>$(k).addEventListener('input',()=>{changed();save()}));
 $('by').value=mem('partnerBy')||'';$('by').addEventListener('input',()=>{changed();mem('partnerBy',$('by').value)});
-try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.name||d.line||d.lineId||d.phone)document.querySelector('details').open=true}catch{}
+try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.line||d.lineId||d.phone)document.querySelector('details').open=true}catch{}
 function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.createElement('li');
   if(f.url){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
   const s=document.createElement('span');s.textContent=f.name;const b=document.createElement('button');b.type='button';b.textContent='移除';b.setAttribute('aria-label','移除 '+f.name);
@@ -98,8 +98,8 @@ const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.re
 const call=async d=>{const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify(d)});if(!r.ok)throw 0;return r.json()};
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
   const d=Object.fromEntries(KEYS.map(k=>[k,$(k).value.trim()]));
+  if(!KEYS.some(k=>d[k])&&!files.length){say('請先填姓名、說幾句，或加入照片、錄音檔。');$('name').focus();return}
   d.by=$('by').value.trim();if(!d.by){say('請填寫填表人的名字。');$('by').focus();return}
-  if(!KEYS.some(k=>d[k])&&!files.length){say('請先說幾句，或加入照片、錄音檔。');$('say').focus();return}
   busy=1;id=id||newId();d.id=id;const lock=[...$('form').querySelectorAll('input,textarea,button')];lock.forEach(x=>x.disabled=true);
   say(files.length?'正在上傳，請不要關掉這一頁…':'正在送出…',true);
   try{d.files=[];for(const f of files)d.files.push({name:f.name,type:f.type,data:await b64(f.blob)});
@@ -108,7 +108,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
     $('form').hidden=true;$('done').hidden=false;$('thanks').focus()}
   catch{say('還沒有送出成功，內容都還在。請檢查網路，再按一次「送出」。')}
   finally{busy=0;lock.forEach(x=>x.disabled=false)}};
-$('again').onclick=()=>{$('done').hidden=true;$('form').hidden=false;$('say').focus()};
+$('again').onclick=()=>{$('done').hidden=true;$('form').hidden=false;$('name').focus()};
 }
 </script>
 </body>
