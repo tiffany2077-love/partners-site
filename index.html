@@ -54,6 +54,7 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 <details><summary>直接填姓名和電話（可不填）</summary>
 <div class="f"><label for="name">姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
 <div class="f"><label for="line">LINE 名稱</label><input id="line" maxlength="100" autocomplete="off"></div>
+<div class="f"><label for="lineId">LINE ID（可不填）</label><input id="lineId" maxlength="100" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 <div class="f"><label for="phone">電話</label><input id="phone" type="tel" maxlength="50" autocomplete="off"></div></details>
 <button class="go" id="send">送出</button>
 <p id="msg" role="status"></p>
@@ -64,7 +65,7 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 {
 // Google Apps Script 網頁應用程式的網址
 const ENDPOINT='https://script.google.com/macros/s/AKfycbx8FXuu6N5GVTCHxNDsGRTrf2bMdxekAh5FUgg1WMN7EVDGkEN21b8Us1BfiWikwjRDLA/exec';
-const $=i=>document.getElementById(i),KEYS=['say','name','line','phone'],MAXN=20,MAXB=25*1024*1024;
+const $=i=>document.getElementById(i),KEYS=['say','name','line','lineId','phone'],MAXN=20,MAXB=25*1024*1024;
 const TYPES={m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',amr:'audio/amr',ogg:'audio/ogg'};
 let files=[],id='',busy=0;
 const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');
@@ -75,7 +76,7 @@ const save=()=>mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>
 const changed=()=>{id=''};
 KEYS.forEach(k=>$(k).addEventListener('input',()=>{changed();save()}));
 $('by').value=mem('partnerBy')||'';$('by').addEventListener('input',()=>{changed();mem('partnerBy',$('by').value)});
-try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.name||d.line||d.phone)document.querySelector('details').open=true}catch{}
+try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.name||d.line||d.lineId||d.phone)document.querySelector('details').open=true}catch{}
 function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.createElement('li');
   if(f.url){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
   const s=document.createElement('span');s.textContent=f.name;const b=document.createElement('button');b.type='button';b.textContent='移除';b.setAttribute('aria-label','移除 '+f.name);
