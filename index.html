@@ -36,7 +36,7 @@ button:disabled{opacity:.6}
 details{margin-top:20px;border-block:1.5px solid #d3e0e2;padding-block:6px}
 summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 .f{margin-bottom:14px}
-#msg{margin:14px 0 0;font-weight:700;color:#a92318}#msg.ok{color:#10282d}
+#msg,#note{margin:14px 0 0;font-weight:700;color:#a92318}#msg.ok,#note.ok{color:#10282d}#note{margin:0 0 12px}#note:empty{display:none}
 </style>
 </head>
 <body>
@@ -47,13 +47,14 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 <h2>這個人是誰？</h2>
 <p>怎麼認識、關心什麼，知道多少說多少。一次說好幾位也可以，不用提奉獻金額。</p>
 <div class="f"><label for="name">建堂夥伴的姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
-<label for="say">打字或用說的</label>
-<textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
-<p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
 <div class="picks"><button type="button" id="rec">直接錄音</button><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
-<p class="soft">錄音錄完可以先試聽，不滿意就移除重錄。</p>
+<p id="note" role="status"></p>
+<p class="soft">錄音會自動整理成重點，填進下面的格子。送出前請看一下，名字和電話最容易聽錯。</p>
 <p class="soft">照片可以一次選多張，例如名片、LINE 個人頁或手寫筆記。照片只用來辨識文字，整理後就會刪除。</p>
 <ul id="files"></ul>
+<label for="say" style="margin-top:20px">打字或用說的</label>
+<textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
+<p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
 <details><summary>直接填 LINE 和電話（可不填）</summary>
 <div class="f"><label for="line">LINE 名稱</label><input id="line" maxlength="100" autocomplete="off"></div>
 <div class="f"><label for="lineId">LINE ID（可不填）</label><input id="lineId" maxlength="100" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
@@ -73,6 +74,7 @@ const TYPES={m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',am
 let files=[],id='',busy=0;
 const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');
 const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':''};
+const note=(t,ok)=>{$('note').textContent=t;$('note').className=ok?'ok':''};
 const mem=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{return null}};
 const save=()=>mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,$(k).value]))));
 // 內容有改就換新編號；原樣重送則用同一個編號，避免重複記錄
@@ -84,31 +86,66 @@ function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.cr
   if(f.type.startsWith('image/')){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
   else{const a=document.createElement('audio');a.controls=true;a.preload='metadata';a.src=f.url;a.setAttribute('aria-label','試聽 '+f.name);li.append(a)}
   const s=document.createElement('span');s.textContent=f.name;const b=document.createElement('button');b.type='button';b.textContent='移除';b.setAttribute('aria-label','移除 '+f.name);
-  b.onclick=()=>{if(f.url)URL.revokeObjectURL(f.url);files=files.filter(x=>x!==f);changed();draw()};li.append(s,b);return li}))}
+  b.onclick=()=>{if(f.url)URL.revokeObjectURL(f.url);files=files.filter(x=>x!==f);unfill(f);changed();draw()};li.append(s,b);return li}))}
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,2000/Math.max(i.naturalWidth,i.naturalHeight));
   const c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!b)throw 0;return b}finally{URL.revokeObjectURL(u)}}
-async function add(input,photo){const list=[...input.files];input.value='';say('');busy++;$('send').disabled=true;let why='';
+async function add(input,photo){const list=[...input.files];input.value='';note('');busy++;$('send').disabled=true;let why='',heard=[];
   for(const f of list){
     if(files.length>=MAXN){why='一次最多 '+MAXN+' 個檔案，其餘請下一次再送。';break}
     let blob=f,type=(f.type||'').split(';')[0],name=f.name;
     if(photo){try{blob=await shrink(f);type='image/jpeg';name=name.replace(/\.\w+$/,'')+'.jpg'}catch{why='有照片打不開，請改用截圖。';continue}}
     else{const t=TYPES[name.split('.').pop().toLowerCase()];if(!type.startsWith('audio/'))type=t||'';if(!type){why='這不是可用的錄音檔。';continue}}
     if(files.reduce((a,x)=>a+x.blob.size,blob.size)>MAXB){why='檔案太大，全部加起來請在 25 MB 以內。';continue}
-    files.push({blob,type,name,url:URL.createObjectURL(blob)});changed();draw()}
-  if(why)say(why);if(!--busy)$('send').disabled=false}
+    const o={blob,type,name,url:URL.createObjectURL(blob)};files.push(o);if(!photo)heard.push(o);changed();draw()}
+  for(const o of heard)await toText(o);
+  if(why)note(why);if(!--busy)$('send').disabled=false}
 $('photo').onchange=e=>add(e.target,true);$('audio').onchange=e=>add(e.target,false);
+// 錄音轉文字：切成小段辨識，再整理成重點填進格子。失敗時錄音還在，照樣可以送出
+const AI='https://partners.tongxin-note.workers.dev/api/',RATE=16000;
+async function ask(path,body){for(let n=0;;n++){try{const r=await fetch(AI+path,{method:'POST',body,signal:AbortSignal.timeout(60000)});const o=await r.json();if(!o.ok)throw 0;return o}catch(e){if(n)throw e;await new Promise(r=>setTimeout(r,1500))}}}
+async function pieces(blob){
+  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext,buf=await new C(1,1,RATE).decodeAudioData(await blob.arrayBuffer());
+  const all=[...Array(buf.numberOfChannels)].map((_,c)=>buf.getChannelData(c)),n=buf.length,win=RATE/10,out=[];
+  const at=i=>all.reduce((a,c)=>a+c[i],0)/all.length;
+  const loud=i=>{let e=0;for(let j=i;j<Math.min(n,i+win);j++)e+=at(j)**2;return e};
+  for(let a=0;a<n;){let b=Math.min(n,a+28*RATE);
+    // 在最後 8 秒內找最安靜的地方切，避免把字切斷
+    if(b<n){let best=Infinity,cut=b;for(let i=b-8*RATE;i<b;i+=win){const e=loud(i);if(e<best){best=e;cut=i+win/2}}b=cut}
+    const len=b-a,v=new DataView(new ArrayBuffer(44+len*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+    w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,RATE,true);v.setUint32(28,RATE*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
+    for(let i=0;i<len;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,at(a+i)))*32767,true);
+    out.push(new Blob([v]));a=b}
+  return out}
+function unfill(f){if(f.text&&$('say').value.includes(f.text))$('say').value=$('say').value.replace(f.text,()=>'').replace(/\n{3,}/g,'\n\n').trim();
+  if(f.who&&$('name').value===f.who)$('name').value='';save()}
+async function toText(f,pre=''){
+  busy++;$('send').disabled=$('rec').disabled=true;note(pre+'正在把錄音整理成文字，請稍等…',true);
+  try{
+    const list=await pieces(f.blob),texts=[];let next=0;
+    await Promise.all([1,2,3].map(async()=>{while(next<list.length){const i=next++;texts[i]=(await ask('transcribe',await b64(list[i]))).text}}));
+    const raw=texts.filter(Boolean).join('\n');
+    if(!raw){note(pre+'錄音裡沒有聽到說話的聲音。請試聽看看，需要的話移除重錄。');return}
+    let r={};try{r=await ask('summary',raw)}catch{}
+    if(!files.includes(f)){note('');return}
+    f.text=r.summary||raw;const old=$('say').value.trim();
+    if(old.length+f.text.length+2>$('say').maxLength){f.text='';note(pre+'格子放不下這段文字了。錄音還在，可以直接送出。');return}
+    $('say').value=(old?old+'\n\n':'')+f.text;
+    if(r.names&&!$('name').value.trim())$('name').value=f.who=r.names;
+    changed();save();note(pre+(r.summary?'已整理成重點，填進下面的格子。請看一下名字和電話對不對。':'已把錄音轉成文字，填進下面的格子。請看一下對不對。'),true)
+  }catch(e){console.error(e);note(pre+'這段錄音沒有轉成文字。錄音還在，可以直接送出，或自己打幾句。')}
+  finally{$('rec').disabled=false;if(!--busy)$('send').disabled=false}}
 // 直接錄音：錄完放進檔案清單，跟其他檔案一起送出
 let rec=null,recNo=0;
 const recBtn=(t,on)=>{$('rec').textContent=t;$('rec').className=on?'on':''};
 const clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 $('rec').onclick=async()=>{
   if(rec){rec.stop();return}
-  if(files.length>=MAXN){say('一次最多 '+MAXN+' 個檔案，其餘請下一次再送。');return}
-  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('這個瀏覽器不能直接錄音。請改用 Safari 或 Chrome 開啟，或按「加入錄音檔」。');return}
+  if(files.length>=MAXN){note('一次最多 '+MAXN+' 個檔案，其餘請下一次再送。');return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){note('這個瀏覽器不能直接錄音。請改用 Safari 或 Chrome 開啟，或按「加入錄音檔」。');return}
   const room=MAXB-files.reduce((a,x)=>a+x.blob.size,0)-5e5;
-  if(room<5e5){say('檔案空間不夠了，請先送出，再錄下一段。');return}
-  say('');busy++;$('send').disabled=$('rec').disabled=true;recBtn('準備錄音…');
+  if(room<5e5){note('檔案空間不夠了，請先送出，再錄下一段。');return}
+  note('');busy++;$('send').disabled=$('rec').disabled=true;recBtn('準備錄音…');
   let stream,timer,lock,m;
   const end=()=>{clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());lock?.release().catch(()=>{});rec=null;recBtn('直接錄音');$('rec').disabled=false;if(!--busy)$('send').disabled=false};
   try{
@@ -119,16 +156,16 @@ $('rec').onclick=async()=>{
     const stop=()=>{if(m.state!=='inactive')m.stop()};
     m.ondataavailable=e=>{if(e.data.size){parts.push(e.data);size+=e.data.size}if(size>room&&!full){full=true;stop()}};
     m.onstop=()=>{const sec=Math.round((Date.now()-t0)/1000),type=(m.mimeType||mime||'audio/webm').split(';')[0];end();
-      if(!size||sec<1){say('沒有錄到聲音，請再錄一次。');return}
+      if(!size||sec<1){note('沒有錄到聲音，請再錄一次。');return}
       const blob=new Blob(parts,{type});
-      files.push({blob,type,name:'錄音'+(++recNo)+'（'+(sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒）.'+({'audio/mp4':'m4a','audio/ogg':'ogg'}[type]||'webm'),url:URL.createObjectURL(blob)});
-      changed();draw();say(full?'錄音已達上限，自動停止並保留。其餘請送出後再錄。':'錄好了，可以先試聽，再按「送出」。',true)};
+      const f={blob,type,name:'錄音'+(++recNo)+'（'+(sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒）.'+({'audio/mp4':'m4a','audio/ogg':'ogg'}[type]||'webm'),url:URL.createObjectURL(blob)};
+      files.push(f);changed();draw();toText(f,full?'錄音已達上限，自動停止並保留。':'')};
     m.onerror=stop;stream.getTracks().forEach(t=>t.onended=stop);
     m.start(1000);t0=Date.now();rec={stop};
     const tick=()=>recBtn('停止錄音　'+clock(Math.floor((Date.now()-t0)/1000)),true);tick();timer=setInterval(tick,500);$('rec').disabled=false;
-    say('錄音中，請不要離開這一頁。說完請按「停止錄音」。',true);
+    note('錄音中，請不要離開這一頁。說完請按「停止錄音」。',true);
     navigator.wakeLock?.request('screen').then(l=>{rec?lock=l:l.release()}).catch(()=>{});
-  }catch(e){end();say(e?.name==='NotAllowedError'?'麥克風沒有開啟。請允許這個網頁使用麥克風，或按「加入錄音檔」。':'麥克風無法使用。請用 Safari 或 Chrome 開啟，或按「加入錄音檔」。')}};
+  }catch(e){end();note(e?.name==='NotAllowedError'?'麥克風沒有開啟。請允許這個網頁使用麥克風，或按「加入錄音檔」。':'麥克風無法使用。請用 Safari 或 Chrome 開啟，或按「加入錄音檔」。')}};
 addEventListener('beforeunload',e=>{if(rec||files.length)e.preventDefault()});
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(b)});
 const call=async d=>{const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify(d)});if(!r.ok)throw 0;return r.json()};
@@ -140,7 +177,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
   say(files.length?'正在上傳，請不要關掉這一頁…':'正在送出…',true);
   try{d.files=[];for(const f of files)d.files.push({name:f.name,type:f.type,data:await b64(f.blob)});
     const r=await call(d);if(!r||!r.ok)throw 0;
-    files.forEach(f=>f.url&&URL.revokeObjectURL(f.url));files=[];id='';KEYS.forEach(k=>$(k).value='');mem('partnerDraft',null);draw();say('');
+    files.forEach(f=>f.url&&URL.revokeObjectURL(f.url));files=[];id='';KEYS.forEach(k=>$(k).value='');mem('partnerDraft',null);draw();say('');note('');
     $('form').hidden=true;$('done').hidden=false;$('thanks').focus()}
   catch{say('還沒有送出成功，內容都還在。請檢查網路，再按一次「送出」。')}
   finally{busy=0;lock.forEach(x=>x.disabled=false)}};
