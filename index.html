@@ -25,10 +25,12 @@ button,.pick{font:inherit;font-weight:700;min-height:54px;padding:10px 18px;bord
 button:disabled{opacity:.6}
 :focus-visible,.pick:focus-within{outline:3px solid #ff9f1c;outline-offset:2px}
 .picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:20px 8px}
+#rec{grid-column:1/-1;font-variant-numeric:tabular-nums}#rec.on{background:#a92318;border-color:#a92318;color:#fff}
 .pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}
 #files{list-style:none;padding:0;margin:0}
-#files li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #d3e0e2}
+#files li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #d3e0e2}
 #files img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+#files audio{width:100%;height:44px;order:1}
 #files span{flex:1;overflow-wrap:anywhere;font-size:16px}
 #files button{min-height:44px;padding:4px 14px;font-size:16px}
 details{margin-top:20px;border-block:1.5px solid #d3e0e2;padding-block:6px}
@@ -48,7 +50,8 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 <label for="say">打字或用說的</label>
 <textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
 <p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
-<div class="picks"><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
+<div class="picks"><button type="button" id="rec">直接錄音</button><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
+<p class="soft">錄音錄完可以先試聽，不滿意就移除重錄。</p>
 <p class="soft">照片可以一次選多張，例如名片、LINE 個人頁或手寫筆記。照片只用來辨識文字，整理後就會刪除。</p>
 <ul id="files"></ul>
 <details><summary>直接填 LINE 和電話（可不填）</summary>
@@ -78,7 +81,8 @@ KEYS.forEach(k=>$(k).addEventListener('input',()=>{changed();save()}));
 $('by').value=mem('partnerBy')||'';$('by').addEventListener('input',()=>{changed();mem('partnerBy',$('by').value)});
 try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.line||d.lineId||d.phone)document.querySelector('details').open=true}catch{}
 function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.createElement('li');
-  if(f.url){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
+  if(f.type.startsWith('image/')){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
+  else{const a=document.createElement('audio');a.controls=true;a.preload='metadata';a.src=f.url;a.setAttribute('aria-label','試聽 '+f.name);li.append(a)}
   const s=document.createElement('span');s.textContent=f.name;const b=document.createElement('button');b.type='button';b.textContent='移除';b.setAttribute('aria-label','移除 '+f.name);
   b.onclick=()=>{if(f.url)URL.revokeObjectURL(f.url);files=files.filter(x=>x!==f);changed();draw()};li.append(s,b);return li}))}
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,2000/Math.max(i.naturalWidth,i.naturalHeight));
@@ -91,9 +95,41 @@ async function add(input,photo){const list=[...input.files];input.value='';say('
     if(photo){try{blob=await shrink(f);type='image/jpeg';name=name.replace(/\.\w+$/,'')+'.jpg'}catch{why='有照片打不開，請改用截圖。';continue}}
     else{const t=TYPES[name.split('.').pop().toLowerCase()];if(!type.startsWith('audio/'))type=t||'';if(!type){why='這不是可用的錄音檔。';continue}}
     if(files.reduce((a,x)=>a+x.blob.size,blob.size)>MAXB){why='檔案太大，全部加起來請在 25 MB 以內。';continue}
-    files.push({blob,type,name,url:photo?URL.createObjectURL(blob):''});changed();draw()}
+    files.push({blob,type,name,url:URL.createObjectURL(blob)});changed();draw()}
   if(why)say(why);if(!--busy)$('send').disabled=false}
 $('photo').onchange=e=>add(e.target,true);$('audio').onchange=e=>add(e.target,false);
+// 直接錄音：錄完放進檔案清單，跟其他檔案一起送出
+let rec=null,recNo=0;
+const recBtn=(t,on)=>{$('rec').textContent=t;$('rec').className=on?'on':''};
+const clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+$('rec').onclick=async()=>{
+  if(rec){rec.stop();return}
+  if(files.length>=MAXN){say('一次最多 '+MAXN+' 個檔案，其餘請下一次再送。');return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('這個瀏覽器不能直接錄音。請改用 Safari 或 Chrome 開啟，或按「加入錄音檔」。');return}
+  const room=MAXB-files.reduce((a,x)=>a+x.blob.size,0)-5e5;
+  if(room<5e5){say('檔案空間不夠了，請先送出，再錄下一段。');return}
+  say('');busy++;$('send').disabled=$('rec').disabled=true;recBtn('準備錄音…');
+  let stream,timer,lock,m;
+  const end=()=>{clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());lock?.release().catch(()=>{});rec=null;recBtn('直接錄音');$('rec').disabled=false;if(!--busy)$('send').disabled=false};
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const mime=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+    m=new MediaRecorder(stream,{...(mime&&{mimeType:mime}),audioBitsPerSecond:48000});
+    const parts=[];let size=0,t0=0,full=false;
+    const stop=()=>{if(m.state!=='inactive')m.stop()};
+    m.ondataavailable=e=>{if(e.data.size){parts.push(e.data);size+=e.data.size}if(size>room&&!full){full=true;stop()}};
+    m.onstop=()=>{const sec=Math.round((Date.now()-t0)/1000),type=(m.mimeType||mime||'audio/webm').split(';')[0];end();
+      if(!size||sec<1){say('沒有錄到聲音，請再錄一次。');return}
+      const blob=new Blob(parts,{type});
+      files.push({blob,type,name:'錄音'+(++recNo)+'（'+(sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒）.'+({'audio/mp4':'m4a','audio/ogg':'ogg'}[type]||'webm'),url:URL.createObjectURL(blob)});
+      changed();draw();say(full?'錄音已達上限，自動停止並保留。其餘請送出後再錄。':'錄好了，可以先試聽，再按「送出」。',true)};
+    m.onerror=stop;stream.getTracks().forEach(t=>t.onended=stop);
+    m.start(1000);t0=Date.now();rec={stop};
+    const tick=()=>recBtn('停止錄音　'+clock(Math.floor((Date.now()-t0)/1000)),true);tick();timer=setInterval(tick,500);$('rec').disabled=false;
+    say('錄音中，請不要離開這一頁。說完請按「停止錄音」。',true);
+    navigator.wakeLock?.request('screen').then(l=>{rec?lock=l:l.release()}).catch(()=>{});
+  }catch(e){end();say(e?.name==='NotAllowedError'?'麥克風沒有開啟。請允許這個網頁使用麥克風，或按「加入錄音檔」。':'麥克風無法使用。請用 Safari 或 Chrome 開啟，或按「加入錄音檔」。')}};
+addEventListener('beforeunload',e=>{if(rec||files.length)e.preventDefault()});
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(b)});
 const call=async d=>{const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify(d)});if(!r.ok)throw 0;return r.json()};
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
