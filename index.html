@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>建堂夥伴登記</title>
+<style>
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#10282d;font:18px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.in{max-width:680px;margin:auto;padding-inline:18px}
+header{background:#0a5c6b;color:#fff}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,200px);gap:12px;align-items:end}
+header div div{padding-block:26px}
+h1{font-size:clamp(31px,8vw,44px);font-weight:900;line-height:1.15;margin:0 0 6px;word-break:keep-all}
+header p{margin:0}svg{display:block;width:100%}
+main{padding-block:26px 50px}
+h2{font-size:25px;line-height:1.3;margin:0 0 8px}p{margin:0 0 12px}
+.soft{color:#50686d;font-size:16px}
+label{display:block;font-weight:700;margin-bottom:5px}
+input,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:1.5px solid #9fb8bc;border-radius:8px;padding:10px 13px;min-height:50px}
+textarea{display:block;min-height:180px;resize:vertical}
+button,.pick{font:inherit;font-weight:700;min-height:54px;padding:10px 18px;border-radius:8px;border:1.5px solid #9fb8bc;background:#fff;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;margin:0;position:relative}
+.go{width:100%;background:#ffc93c;border-color:#ffc93c;color:#2b2000;font-size:20px;margin-top:22px}
+button:disabled{opacity:.6}
+:focus-visible,.pick:focus-within{outline:3px solid #ff9f1c;outline-offset:2px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:20px 8px}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}
+#files{list-style:none;padding:0;margin:0}
+#files li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #d3e0e2}
+#files img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+#files span{flex:1;overflow-wrap:anywhere;font-size:16px}
+#files button{min-height:44px;padding:4px 14px;font-size:16px}
+details{margin-top:20px;border-block:1.5px solid #d3e0e2;padding-block:6px}
+summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
+.f{margin-bottom:14px}
+#msg{margin:14px 0 0;font-weight:700;color:#a92318}#msg.ok{color:#10282d}
+</style>
+</head>
+<body>
+<header><div class="in"><div><h1>建堂夥伴<wbr>登記</h1><p>想到誰，就說誰。</p></div>
+<svg viewBox="0 0 230 150" aria-hidden="true"><circle cx="182" cy="46" r="24" fill="#ffc93c"/><path d="M0 126q58-16 115 0t115 0v24H0z" fill="#063f4a"/><path d="M42 74 98 38l56 36v62H42z" fill="#fff"/><path d="M98 38l56 36v62H98z" fill="#cfe5e7"/><path d="M95 12h6v9h9v6h-9v13h-6V27h-9v-6h9z" fill="#fff"/><path d="M84 136v-30a14 14 0 0 1 28 0v30z" fill="#0a5c6b"/><path d="M56 88h15v18H56zM126 88h15v18h-15z" fill="#0a5c6b"/><path d="M162 136V62M184 136V62M154 82h38M154 108h38M162 108l22-26M162 134l22-26" stroke="#ff9f1c" stroke-width="4" fill="none"/></svg></div></header>
+<main class="in">
+<form id="form" novalidate>
+<h2>這個人是誰？</h2>
+<p>姓名、怎麼認識、關心什麼，知道多少說多少。一次說好幾位也可以，不用提奉獻金額。</p>
+<div class="f"><label for="by">填表人（你的名字）</label><input id="by" maxlength="50" autocomplete="name" required></div>
+<label for="say">打字或用說的</label>
+<textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
+<p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
+<div class="picks"><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
+<p class="soft">照片可以一次選多張，例如名片、LINE 個人頁或手寫筆記。照片只用來辨識文字，整理後就會刪除。</p>
+<ul id="files"></ul>
+<details><summary>直接填姓名和電話（可不填）</summary>
+<div class="f"><label for="name">姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
+<div class="f"><label for="line">LINE 名稱</label><input id="line" maxlength="100" autocomplete="off"></div>
+<div class="f"><label for="phone">電話</label><input id="phone" type="tel" maxlength="50" autocomplete="off"></div></details>
+<button class="go" id="send">送出</button>
+<p id="msg" role="status"></p>
+</form>
+<div id="done" hidden><h2 tabindex="-1" id="thanks">收到了，謝謝你！</h2><p>同工會整理進名單。</p><button class="go" id="again" type="button">再登記一位</button></div>
+</main>
+<script>
+{
+// Google Apps Script 網頁應用程式的網址
+const ENDPOINT='https://script.google.com/macros/s/AKfycbx8FXuu6N5GVTCHxNDsGRTrf2bMdxekAh5FUgg1WMN7EVDGkEN21b8Us1BfiWikwjRDLA/exec';
+const $=i=>document.getElementById(i),KEYS=['say','name','line','phone'],MAXN=20,MAXB=25*1024*1024;
+const TYPES={m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',amr:'audio/amr',ogg:'audio/ogg'};
+let files=[],id='',busy=0;
+const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');
+const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':''};
+const mem=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{return null}};
+const save=()=>mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,$(k).value]))));
+// 內容有改就換新編號；原樣重送則用同一個編號，避免重複記錄
+const changed=()=>{id=''};
+KEYS.forEach(k=>$(k).addEventListener('input',()=>{changed();save()}));
+$('by').value=mem('partnerBy')||'';$('by').addEventListener('input',()=>{changed();mem('partnerBy',$('by').value)});
+try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.name||d.line||d.phone)document.querySelector('details').open=true}catch{}
+function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.createElement('li');
+  if(f.url){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
+  const s=document.createElement('span');s.textContent=f.name;const b=document.createElement('button');b.type='button';b.textContent='移除';b.setAttribute('aria-label','移除 '+f.name);
+  b.onclick=()=>{if(f.url)URL.revokeObjectURL(f.url);files=files.filter(x=>x!==f);changed();draw()};li.append(s,b);return li}))}
+async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,2000/Math.max(i.naturalWidth,i.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!b)throw 0;return b}finally{URL.revokeObjectURL(u)}}
+async function add(input,photo){const list=[...input.files];input.value='';say('');busy++;$('send').disabled=true;let why='';
+  for(const f of list){
+    if(files.length>=MAXN){why='一次最多 '+MAXN+' 個檔案，其餘請下一次再送。';break}
+    let blob=f,type=(f.type||'').split(';')[0],name=f.name;
+    if(photo){try{blob=await shrink(f);type='image/jpeg';name=name.replace(/\.\w+$/,'')+'.jpg'}catch{why='有照片打不開，請改用截圖。';continue}}
+    else{const t=TYPES[name.split('.').pop().toLowerCase()];if(!type.startsWith('audio/'))type=t||'';if(!type){why='這不是可用的錄音檔。';continue}}
+    if(files.reduce((a,x)=>a+x.blob.size,blob.size)>MAXB){why='檔案太大，全部加起來請在 25 MB 以內。';continue}
+    files.push({blob,type,name,url:photo?URL.createObjectURL(blob):''});changed();draw()}
+  if(why)say(why);if(!--busy)$('send').disabled=false}
+$('photo').onchange=e=>add(e.target,true);$('audio').onchange=e=>add(e.target,false);
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(b)});
+const call=async d=>{const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify(d)});if(!r.ok)throw 0;return r.json()};
+$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
+  const d=Object.fromEntries(KEYS.map(k=>[k,$(k).value.trim()]));
+  d.by=$('by').value.trim();if(!d.by){say('請填寫填表人的名字。');$('by').focus();return}
+  if(!KEYS.some(k=>d[k])&&!files.length){say('請先說幾句，或加入照片、錄音檔。');$('say').focus();return}
+  busy=1;id=id||newId();d.id=id;const lock=[...$('form').querySelectorAll('input,textarea,button')];lock.forEach(x=>x.disabled=true);
+  say(files.length?'正在上傳，請不要關掉這一頁…':'正在送出…',true);
+  try{d.files=[];for(const f of files)d.files.push({name:f.name,type:f.type,data:await b64(f.blob)});
+    const r=await call(d);if(!r||!r.ok)throw 0;
+    files.forEach(f=>f.url&&URL.revokeObjectURL(f.url));files=[];id='';KEYS.forEach(k=>$(k).value='');mem('partnerDraft',null);draw();say('');
+    $('form').hidden=true;$('done').hidden=false;$('thanks').focus()}
+  catch{say('還沒有送出成功，內容都還在。請檢查網路，再按一次「送出」。')}
+  finally{busy=0;lock.forEach(x=>x.disabled=false)}};
+$('again').onclick=()=>{$('done').hidden=true;$('form').hidden=false;$('say').focus()};
+}
+</script>
+</body>
+</html>
