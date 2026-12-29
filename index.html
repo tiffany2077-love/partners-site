@@ -70,7 +70,7 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 // Google Apps Script 網頁應用程式的網址
 const ENDPOINT='https://script.google.com/macros/s/AKfycbx8FXuu6N5GVTCHxNDsGRTrf2bMdxekAh5FUgg1WMN7EVDGkEN21b8Us1BfiWikwjRDLA/exec';
 const $=i=>document.getElementById(i),KEYS=['say','name','line','lineId','phone'],MAXN=20,MAXB=25*1024*1024;
-const TYPES={m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',amr:'audio/amr',ogg:'audio/ogg'};
+const TYPES={m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',amr:'audio/amr',ogg:'audio/ogg',webm:'audio/webm','3gp':'audio/3gpp'};
 let files=[],id='',busy=0;
 const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');
 const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':''};
