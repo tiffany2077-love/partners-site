@@ -19,7 +19,7 @@ h2{font-size:25px;line-height:1.3;margin:0 0 8px}p{margin:0 0 12px}
 .soft{color:#50686d;font-size:16px}
 label{display:block;font-weight:700;margin-bottom:5px}
 input,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:1.5px solid #9fb8bc;border-radius:8px;padding:10px 13px;min-height:50px}
-textarea{display:block;min-height:180px;resize:vertical}
+textarea{display:block;min-height:180px;resize:none;overflow:hidden}
 button,.pick{font:inherit;font-weight:700;min-height:54px;padding:10px 18px;border-radius:8px;border:1.5px solid #9fb8bc;background:#fff;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;margin:0;position:relative}
 .go{width:100%;background:#ffc93c;border-color:#ffc93c;color:#2b2000;font-size:20px;margin-top:22px}
 button:disabled{opacity:.6}
@@ -36,7 +36,7 @@ button:disabled{opacity:.6}
 details{margin-top:20px;border-block:1.5px solid #d3e0e2;padding-block:6px}
 summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 .f{margin-bottom:14px}
-#msg,#note{margin:14px 0 0;font-weight:700;color:#a92318}#msg.ok,#note.ok{color:#10282d}#note{margin:0 0 12px}#note:empty{display:none}
+#msg,#note{margin:14px 0 0;font-weight:700;color:#a92318}#msg.ok,#note.ok{color:#10282d}#note{margin:20px 0 0;scroll-margin-top:16px}#note:empty{display:none}
 </style>
 </head>
 <body>
@@ -48,10 +48,10 @@ summary{font-weight:700;min-height:44px;padding-block:8px;cursor:pointer}
 <p>怎麼認識、關心什麼，知道多少說多少。一次說好幾位也可以，不用提奉獻金額。</p>
 <div class="f"><label for="name">建堂夥伴的姓名</label><input id="name" maxlength="100" autocomplete="off"></div>
 <div class="picks"><button type="button" id="rec">直接錄音</button><label class="pick">加入照片<input type="file" id="photo" accept="image/*" multiple></label><label class="pick">加入錄音檔<input type="file" id="audio" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label></div>
-<p id="note" role="status"></p>
 <p class="soft">錄音會自動整理成重點，填進下面的格子。送出前請看一下，名字和電話最容易聽錯。</p>
 <p class="soft">照片可以一次選多張，例如名片、LINE 個人頁或手寫筆記。照片只用來辨識文字，整理後就會刪除。</p>
 <ul id="files"></ul>
+<p id="note" role="status"></p>
 <label for="say" style="margin-top:20px">打字或用說的</label>
 <textarea id="say" maxlength="10000" placeholder="例如：王小明，朋友介紹認識的，自己開公司，上個月來看過工地，想知道後續進度。"></textarea>
 <p class="soft" style="margin-top:8px">用說的：點一下上面的框，再按手機鍵盤上的麥克風。</p>
@@ -76,12 +76,15 @@ const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,1
 const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':''};
 const note=(t,ok)=>{$('note').textContent=t;$('note').className=ok?'ok':''};
 const mem=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{return null}};
-const save=()=>mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,$(k).value]))));
+// 格子隨內容變高，不用在格子裡捲動
+const fit=()=>{const t=$('say'),y=scrollY;t.style.height='auto';t.style.height=t.scrollHeight+t.offsetHeight-t.clientHeight+'px';if(scrollY!==y)scrollTo(0,y)};
+const save=()=>{fit();mem('partnerDraft',JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,$(k).value]))))};
 // 內容有改就換新編號；原樣重送則用同一個編號，避免重複記錄
 const changed=()=>{id=''};
 KEYS.forEach(k=>$(k).addEventListener('input',()=>{changed();save()}));
 $('by').value=mem('partnerBy')||'';$('by').addEventListener('input',()=>{changed();mem('partnerBy',$('by').value)});
 try{const d=JSON.parse(mem('partnerDraft')||'{}');KEYS.forEach(k=>{if(d[k])$(k).value=d[k]});if(d.line||d.lineId||d.phone)document.querySelector('details').open=true}catch{}
+fit();addEventListener('resize',fit);
 function draw(){$('files').replaceChildren(...files.map(f=>{const li=document.createElement('li');
   if(f.type.startsWith('image/')){const i=document.createElement('img');i.src=f.url;i.alt='';li.append(i)}
   else{const a=document.createElement('audio');a.controls=true;a.preload='metadata';a.src=f.url;a.setAttribute('aria-label','試聽 '+f.name);li.append(a)}
@@ -132,7 +135,8 @@ async function toText(f,pre=''){
     if(old.length+f.text.length+2>$('say').maxLength){f.text='';note(pre+'格子放不下這段文字了。錄音還在，可以直接送出。');return}
     $('say').value=(old?old+'\n\n':'')+f.text;
     if(r.names&&!$('name').value.trim())$('name').value=f.who=r.names;
-    changed();save();note(pre+(r.summary?'已整理成重點，填進下面的格子。請看一下名字和電話對不對。':'已把錄音轉成文字，填進下面的格子。請看一下對不對。'),true)
+    changed();save();note(pre+(r.summary?'已整理成重點，填進下面的格子。請看一下名字和電話對不對。':'已把錄音轉成文字，填進下面的格子。請看一下對不對。'),true);
+    $('note').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
   }catch(e){console.error(e);note(pre+'這段錄音沒有轉成文字。錄音還在，可以直接送出，或自己打幾句。')}
   finally{$('rec').disabled=false;if(!--busy)$('send').disabled=false}}
 // 直接錄音：錄完放進檔案清單，跟其他檔案一起送出
@@ -181,7 +185,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
     $('form').hidden=true;$('done').hidden=false;$('thanks').focus()}
   catch{say('還沒有送出成功，內容都還在。請檢查網路，再按一次「送出」。')}
   finally{busy=0;lock.forEach(x=>x.disabled=false)}};
-$('again').onclick=()=>{$('done').hidden=true;$('form').hidden=false;$('name').focus()};
+$('again').onclick=()=>{$('done').hidden=true;$('form').hidden=false;fit();$('name').focus()};
 }
 </script>
 </body>
